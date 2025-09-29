@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String          @id @default(uuid())
+  firstName    String
+  lastName     String
+  email        String          @unique
+  phone        String?
+  passwordHash String
+  role         String          @default("USER")
+  bookings     Booking[]
+  reviews      Review[]
+  loyalty      LoyaltyAccount?
+  news         News[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  adminProfile Admin?
+}
+
+model Admin {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  title     String?
+  createdAt DateTime @default(now())
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  country   String?
+  planes    Plane[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Plane {
+  id            String   @id @default(uuid())
+  name          String
+  code          String   @unique
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id])
+  totalSeats    Int
+  economySeats  Int
+  businessSeats Int
+  vipSeats      Int
+  seats         Seat[]
+  flights       Flight[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Seat {
+  id          String   @id @default(uuid())
+  seatNumber  String
+  planeId     String
+  plane       Plane    @relation(fields: [planeId], references: [id])
+  travelClass String   @default("ECONOMY")
+  isExitRow   Boolean  @default(false)
+  tickets     Ticket[]
+
+  @@unique([planeId, seatNumber])
+}
+
+model Country {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  cities    City[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model City {
+  id        String    @id @default(uuid())
+  name      String
+  countryId String
+  country   Country   @relation(fields: [countryId], references: [id])
+  airports  Airport[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([name, countryId])
+}
+
+model Airport {
+  id         String   @id @default(uuid())
+  name       String
+  code       String   @unique
+  cityId     String
+  city       City     @relation(fields: [cityId], references: [id])
+  departures Flight[] @relation("Departure")
+  arrivals   Flight[] @relation("Arrival")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([name, cityId])
+}
+
+model Flight {
+  id                 String    @id @default(uuid())
+  flightNumber       String
+  planeId            String
+  plane              Plane     @relation(fields: [planeId], references: [id])
+  departureAirportId String
+  departureAirport   Airport   @relation("Departure", fields: [departureAirportId], references: [id])
+  arrivalAirportId   String
+  arrivalAirport     Airport   @relation("Arrival", fields: [arrivalAirportId], references: [id])
+  departureTime      DateTime
+  arrivalTime        DateTime
+  basePrice          Int
+  availableEconomy   Int
+  availableBusiness  Int
+  availableVip       Int
+  isCancelled        Boolean   @default(false)
+  bookings           Booking[]
+  reviews            Review[]
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([flightNumber, departureTime])
+}
+
+model Booking {
+  id              String              @id @default(uuid())
+  referenceCode   String              @unique
+  userId          String
+  user            User                @relation(fields: [userId], references: [id])
+  flightId        String
+  flight          Flight              @relation(fields: [flightId], references: [id])
+  status          String              @default("PENDING")
+  totalPrice      Int
+  passengersCount Int
+  tickets         Ticket[]
+  loyaltyTx       LoyaltyTransaction?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+}
+
+model Ticket {
+  id          String   @id @default(uuid())
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  seatId      String?
+  seat        Seat?    @relation(fields: [seatId], references: [id])
+  passenger   String
+  price       Int
+  status      String   @default("RESERVED")
+  travelClass String   @default("ECONOMY")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  flightId  String
+  flight    Flight   @relation(fields: [flightId], references: [id])
+  rating    Int
+  comment   String?
+  isPublic  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  @@unique([userId, flightId])
+}
+
+model LoyaltyAccount {
+  id           String               @id @default(uuid())
+  userId       String               @unique
+  user         User                 @relation(fields: [userId], references: [id])
+  points       Int                  @default(0)
+  tier         String               @default("BASIC")
+  transactions LoyaltyTransaction[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model LoyaltyTransaction {
+  id          String         @id @default(uuid())
+  accountId   String
+  account     LoyaltyAccount @relation(fields: [accountId], references: [id])
+  type        String
+  points      Int
+  description String?
+  bookingId   String?        @unique
+  booking     Booking?       @relation(fields: [bookingId], references: [id])
+  createdAt   DateTime       @default(now())
+}
+
+model News {
+  id          String    @id @default(uuid())
+  title       String
+  slug        String    @unique
+  excerpt     String?
+  content     String
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id])
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
